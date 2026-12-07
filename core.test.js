@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),B=require('../core.js');
+const near=(a,b,t=1e-7)=>assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
+test('coefficient parser and validation',()=>{assert.deepEqual(B.parse('[0, 1, 2e-3]'),[1,.002]);assert.throws(()=>B.parse('x,2'));assert.throws(()=>B.model([1],[0]));assert.throws(()=>B.model([0],[1]));});
+test('first order low pass at corner',()=>{let x=B.model([10],[1,10]).response(10);near(x.mag,-3.01029995664);near(x.phase,-45);near(x.asym,0);});
+test('high pass and integrator',()=>{let x=B.model([1,0],[1,10]).response(10);near(x.mag,-3.01029995664);near(x.phase,45);x=B.model([10],[1,0]).response(10);near(x.mag,0);near(x.phase,-90);});
+test('second order complex poles',()=>{let m=B.model([100],[1,4,100]),x=m.response(10);near(x.mag,20*Math.log10(2.5));near(x.phase,-90);near(m.poles[0].r,-2);near(Math.abs(m.poles[0].i),Math.sqrt(96));});
+test('RHP all pass and unstable pole',()=>{let m=B.model([-1,10],[1,10]);near(m.response(10).mag,0);near(m.response(10).phase,-90);near(B.model([10],[1,-10]).response(10).phase,-135);});
+test('loop crossover and margins',()=>{let m=B.model([1000],[1,11,10,0]),r=B.analyze(m,.01,1000);assert.equal(r.gc.length,1);assert.equal(r.pc.length,1);near(r.pc[0].w,Math.sqrt(10));near(r.pc[0].margin,20*Math.log10(110/1000));near(m.response(r.gc[0].w).mag,0);assert.ok(r.gc[0].margin<0);});
+test('constant gain does not report spurious crossings',()=>{let r=B.analyze(B.model([1],[1]),.1,100);assert.equal(r.gc.length,0);assert.equal(r.pc.length,0);assert.equal(r.flatMag,true);});
+test('repeated roots reconstruct response',()=>{let m=B.model([1],[1,3,3,1]);near(m.response(1).mag,-30*Math.log10(2),1e-4);near(m.response(1).phase,-135,1e-4);});
+test('imaginary-axis pole detected',()=>{let m=B.model([1],[1,0,100]);near(m.singular[0],10);near(m.response(1).phase,0);near(Math.abs(m.response(20).phase),180);});
